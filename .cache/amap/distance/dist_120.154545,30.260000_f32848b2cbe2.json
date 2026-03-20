@@ -1,0 +1,30 @@
+[
+  {
+    "distance_m": 1.0,
+    "duration_s": 1.0
+  },
+  {
+    "distance_m": 9020.0,
+    "duration_s": 1334.0
+  },
+  {
+    "distance_m": 8443.0,
+    "duration_s": 1439.0
+  },
+  {
+    "distance_m": 8048.0,
+    "duration_s": 1383.0
+  },
+  {
+    "distance_m": 6574.0,
+    "duration_s": 1289.0
+  },
+  {
+    "distance_m": 9806.0,
+    "duration_s": 4189.0
+  },
+  {
+    "distance_m": 8463.0,
+    "duration_s": 1324.0
+  }
+]

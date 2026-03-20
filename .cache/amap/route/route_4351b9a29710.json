@@ -1,0 +1,65 @@
+{
+  "distance_m": 1.0,
+  "duration_s": 1.0,
+  "step_polylines": [
+    "120.154741,30.300146;120.154741,30.300146"
+  ],
+  "raw": {
+    "status": "1",
+    "info": "OK",
+    "infocode": "10000",
+    "count": "1",
+    "route": {
+      "origin": "120.154545,30.300000",
+      "destination": "120.154545,30.300000",
+      "taxi_cost": "11",
+      "paths": [
+        {
+          "distance": "1",
+          "duration": "1",
+          "strategy": "速度最快",
+          "tolls": "0",
+          "toll_distance": "0",
+          "steps": [
+            {
+              "instruction": "沿上塘路向北行驶1米到达目的地",
+              "orientation": "北",
+              "road": "上塘路",
+              "distance": "1",
+              "tolls": "0",
+              "toll_distance": "0",
+              "toll_road": [],
+              "duration": "1",
+              "polyline": "120.154741,30.300146;120.154741,30.300146",
+              "action": [],
+              "assistant_action": "到达目的地",
+              "tmcs": [
+                {
+                  "lcode": [],
+                  "distance": "1",
+                  "status": "畅通",
+                  "polyline": "120.154741,30.300146;120.154741,30.300146"
+                }
+              ],
+              "cities": [
+                {
+                  "name": "杭州市",
+                  "citycode": "0571",
+                  "adcode": "330100",
+                  "districts": [
+                    {
+                      "name": "拱墅区",
+                      "adcode": "330105"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "restriction": "0",
+          "traffic_lights": "0"
+        }
+      ]
+    }
+  }
+}

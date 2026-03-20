@@ -6,9 +6,8 @@ from pathlib import Path
 from src.aco_assignment import run_assignment_aco
 from src.data_loader import load_problem_data
 from src.evaluator import build_result_frames
-from src.exporter import export_results
+from src.exporter import export_results_to_excel, export_tasks_geojson
 from src.solution_encoder import ACOParams, APIParams
-
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +49,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-
 def build_params(args: argparse.Namespace) -> ACOParams:
     return ACOParams(
         assign_ants=args.assign_ants,
@@ -73,6 +71,7 @@ def build_params(args: argparse.Namespace) -> ACOParams:
         seed=args.seed,
     )
 
+
 def build_api_params(args: argparse.Namespace) -> APIParams:
     return APIParams(
         map_provider="amap" if args.use_amap else "euclid",
@@ -90,7 +89,6 @@ def resolve_path(path_str: str, base_dir: Path) -> Path:
     if path.is_absolute():
         return path
     return (base_dir / path).resolve()
-
 
 
 def main() -> None:
@@ -116,11 +114,22 @@ def main() -> None:
         print(f"coord_sys={args.coord_sys}")
         print(f"convert_coords={args.convert_coords}")
         print(f"cache_dir={Path(args.cache_dir).resolve()}")
+        print(f"export_geojson={args.export_geojson}")
     print("=" * 60)
+
     data = load_problem_data(input_path, api_params=api_params)
     best_solution, iteration_df = run_assignment_aco(data, params)
     result_frames = build_result_frames(data, params, best_solution, iteration_df)
-    export_results(result_frames, output_path)
+
+    # Excel 导出
+    export_results_to_excel(result_frames, output_path)
+
+    # GeoJSON 导出（阶段 C）
+    if args.export_geojson:
+        geojson_path = output_path.with_suffix(".geojson")
+        tasks_df = result_frames.get("ACO_任务明细")
+        export_tasks_geojson(data, tasks_df, geojson_path)
+        print(f"GeoJSON 文件：{geojson_path}")
 
     print("=" * 60)
     print("ACO 模块化求解完成")
@@ -128,7 +137,6 @@ def main() -> None:
     print(f"输入文件：{input_path}")
     print(f"输出文件：{output_path}")
     print("=" * 60)
-
 
 
 if __name__ == "__main__":

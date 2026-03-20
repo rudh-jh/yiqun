@@ -121,6 +121,7 @@ def evaluate_solution(
 
                 task_rows.append(
                     {
+                        # 兼容旧字段
                         "中转站编号": sid,
                         "垃圾类型": gt,
                         "车辆类型": vehicle["车辆类型"],
@@ -132,21 +133,22 @@ def evaluate_solution(
                         "载重利用率": round(load / float(vehicle["载重"]), 4)
                         if float(vehicle["载重"]) > 0
                         else 0.0,
-                        # 兼容旧字段
                         "路线距离": round(distance, 3),
                         "任务时长": round(duration, 6),
-                        # 新增真实字段
+                        "运输成本": round(transport_cost, 3),
+                        "碳排放": round(carbon, 3),
+                        "开始时间": float(srow["开始时间"]),
+                        "结束时间": float(srow["结束时间"]),
+                        "时间窗是否满足": "是" if time_ok else "否",
+                        # 阶段 B/C 新增字段
+                        "station_id": sid,
+                        "route_point_ids": ",".join(str(p) for p in route),
                         "real_distance_m": round(distance, 3),
                         "real_duration_h": round(duration, 6),
                         "drive_time_h": round(drive_time_h, 6),
                         "service_time_h": round(service_time_h, 6),
                         "unload_time_h": round(unload_time_h, 6),
                         "route_mode": route_ctx.get("route_mode", "euclid") if route_ctx else "euclid",
-                        "运输成本": round(transport_cost, 3),
-                        "碳排放": round(carbon, 3),
-                        "开始时间": float(srow["开始时间"]),
-                        "结束时间": float(srow["结束时间"]),
-                        "时间窗是否满足": "是" if time_ok else "否",
                     }
                 )
 
