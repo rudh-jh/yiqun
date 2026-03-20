@@ -1,13 +1,13 @@
 # Python cache
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*$py.class
 
 # Virtual environment
 venv/
 .venv/
 env/
+envs/
 
 # IDE
 .idea/
@@ -20,6 +20,9 @@ Thumbs.db
 # Output files
 output/
 
+# Data
+data/
+
 # Logs
 *.log
 
@@ -30,3 +33,9 @@ output/
 dist/
 build/
 *.egg-info/
+
+# Test / tool cache
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
