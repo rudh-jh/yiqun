@@ -1,0 +1,3 @@
+conda activate cwaste310
+cd E:\MYS\Classified_Waste_v4
+$env:AMAP_WEB_KEY="5d191735cea5d73799d7ca6ada26a1c2"

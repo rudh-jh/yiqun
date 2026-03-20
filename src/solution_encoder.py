@@ -75,6 +75,8 @@ class ProblemData:
     D_pp_dist: Dict[Tuple[int, str], np.ndarray] | None = None
     D_pp_time_h: Dict[Tuple[int, str], np.ndarray] | None = None
 
+    api_params: APIParams | None = None
+
     @property
     def D_ps(self) -> np.ndarray:
         if self.D_ps_dist is None:

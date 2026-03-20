@@ -49,8 +49,14 @@ def construct_assignment_ant(
                 for gt in GAR_TYPES
             )
 
-            open_penalty = params.lambda_build * float(data.build_costs[j]) if sid not in opened_stations else 0.0
-            eta = 1.0 / (float(data.D_ps[i, j]) + open_penalty + 1e-6)
+            open_penalty = (
+                params.lambda_build * float(data.build_costs[j])
+                if sid not in opened_stations
+                else 0.0
+            )
+
+            # 阶段 B 开始，外层分配成本明确使用真实点站距离矩阵
+            eta = 1.0 / (float(data.D_ps_dist[i, j]) + open_penalty + 1e-6)
             score = (float(tau_assign[i, j]) ** params.assign_alpha) * (eta ** params.assign_beta)
 
             if hard_feasible:
@@ -63,9 +69,16 @@ def construct_assignment_ant(
             fallback_scores = []
             for sid in data.station_ids:
                 j = data.station_index[sid]
-                overflow = sum(max(float(data.demands[gt][i]) - float(remaining[gt][j]), 0.0) for gt in GAR_TYPES)
-                open_penalty = params.lambda_build * float(data.build_costs[j]) if sid not in opened_stations else 0.0
-                score = overflow * 1000.0 + float(data.D_ps[i, j]) + open_penalty
+                overflow = sum(
+                    max(float(data.demands[gt][i]) - float(remaining[gt][j]), 0.0)
+                    for gt in GAR_TYPES
+                )
+                open_penalty = (
+                    params.lambda_build * float(data.build_costs[j])
+                    if sid not in opened_stations
+                    else 0.0
+                )
+                score = overflow * 1000.0 + float(data.D_ps_dist[i, j]) + open_penalty
                 fallback_scores.append((score, sid))
             chosen_sid = min(fallback_scores, key=lambda x: x[0])[1]
 
@@ -91,7 +104,12 @@ def run_assignment_aco(data: ProblemData, params: ACOParams) -> tuple[Dict[str, 
 
         for ant_idx in range(1, params.assign_ants + 1):
             assignment = construct_assignment_ant(data, params, tau_assign, rng)
-            evaluation = evaluate_solution(data, params, assignment, routing_seed=rng.randint(0, 10**9))
+            evaluation = evaluate_solution(
+                data,
+                params,
+                assignment,
+                routing_seed=rng.randint(0, 10**9),
+            )
             generation_solutions.append((float(evaluation["objective"]), assignment, evaluation))
 
             if global_best is None or float(evaluation["objective"]) < float(global_best["objective"]):
@@ -108,7 +126,7 @@ def run_assignment_aco(data: ProblemData, params: ACOParams) -> tuple[Dict[str, 
         elites = generation_solutions[:elite_count]
 
         for rank, (obj_value, assignment, _evaluation) in enumerate(elites):
-            # rank 0 是最强蚂蚁，赋予最高权重（例如 2倍），rank 越高权重越低
+            # rank 0 是最强蚂蚁，赋予最高权重；rank 越高权重越低
             weight = 2.0 / (rank + 1)
             deposit = (params.assign_q * weight) / (obj_value + 1e-6)
             for pid, sid in assignment.items():

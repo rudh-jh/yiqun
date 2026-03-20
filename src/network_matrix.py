@@ -62,8 +62,39 @@ def build_local_point_point_matrix(
     point_ids: list[int] | list[str],
     point_coords: list[tuple[float, float]],
     client: AmapClient,
-):
+) -> tuple[np.ndarray, np.ndarray]:
     """
-    阶段 B 再实现。
+    构建当前子问题（一个站点内的一组点）的局部点点真实距离/时间矩阵
+
+    返回:
+        local_pp_dist: shape = (k, k), 单位米
+        local_pp_time_h: shape = (k, k), 单位小时
     """
-    raise NotImplementedError("阶段 B 再实现局部点点矩阵")
+    if not point_ids:
+        raise ValueError("point_ids 不能为空")
+    if len(point_ids) != len(point_coords):
+        raise ValueError("point_ids 与 point_coords 长度不一致")
+
+    _validate_lonlat(point_coords)
+
+    k = len(point_coords)
+    local_pp_dist = np.zeros((k, k), dtype=float)
+    local_pp_time_h = np.zeros((k, k), dtype=float)
+
+    for j, destination in enumerate(point_coords):
+        results = client.distance_many_to_one(point_coords, destination, type_=1)
+
+        if len(results) != k:
+            raise RuntimeError(
+                f"局部点点矩阵构建失败: 目标点列 {j} 返回数量不一致，"
+                f"期望 {k}，实际 {len(results)}"
+            )
+
+        for i, item in enumerate(results):
+            local_pp_dist[i, j] = float(item["distance_m"])
+            local_pp_time_h[i, j] = float(item["duration_s"]) / 3600.0
+
+    np.fill_diagonal(local_pp_dist, 0.0)
+    np.fill_diagonal(local_pp_time_h, 0.0)
+
+    return local_pp_dist, local_pp_time_h

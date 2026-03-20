@@ -5,9 +5,10 @@ from pathlib import Path
 import pandas as pd
 
 from .distance_utils import build_point_point_distance, build_point_station_distance
-from .solution_encoder import CAPACITY_COLS, GAR_TYPES, ProblemData, APIParams
 from .providers.amap_client import AmapClient
 from .network_matrix import build_point_station_matrices
+from .solution_encoder import APIParams, CAPACITY_COLS, GAR_TYPES, ProblemData
+
 
 def _extract_coords(df: pd.DataFrame) -> list[tuple[float, float]]:
     return list(zip(df["x坐标"].astype(float), df["y坐标"].astype(float)))
@@ -19,11 +20,13 @@ def _looks_like_lonlat(coords: list[tuple[float, float]]) -> bool:
             return False
     return True
 
+
 def _looks_like_china_lonlat(coords: list[tuple[float, float]]) -> bool:
     for lon, lat in coords:
         if not (73 <= float(lon) <= 135 and 3 <= float(lat) <= 54):
             return False
     return True
+
 
 def load_problem_data(
     input_path: str | Path,
@@ -31,6 +34,7 @@ def load_problem_data(
 ) -> ProblemData:
     if api_params is None:
         api_params = APIParams()
+
     input_path = Path(input_path)
     xls = pd.ExcelFile(input_path)
 
@@ -59,10 +63,11 @@ def load_problem_data(
         gt: points_df[gt].to_numpy(dtype=float)
         for gt in GAR_TYPES
     }
+
+    # 欧式模式兼容桥：baseline 仍需要全局二维 D_pp
     D_pp_compat = build_point_point_distance(points_df)
-    # D_ps = build_point_station_distance(points_df, stations_df)
-    # D_pp = build_point_point_distance(points_df)
-    # ===== 矩阵构建：阶段 A 先做 点 -> 站 =====
+
+    # ===== 矩阵构建 =====
     if api_params.map_provider == "amap":
         point_coords = _extract_coords(points_df)
         station_coords = _extract_coords(stations_df)
@@ -92,16 +97,15 @@ def load_problem_data(
             client=client,
         )
 
-        # D_pp_dist = None
-        # D_pp_time_h = None
-        D_pp_dist = D_pp_compat
+        # 阶段 B 收口：
+        # 高德模式下不再提供全局旧欧式 D_pp，站内路由改走局部真实矩阵
+        D_pp_dist = None
         D_pp_time_h = None
 
     else:
+        # baseline / 欧式模式
         D_ps_dist = build_point_station_distance(points_df, stations_df)
         D_ps_time_h = None
-        # D_pp_dist = None
-        # D_pp_time_h = None
         D_pp_dist = D_pp_compat
         D_pp_time_h = None
 
@@ -123,6 +127,7 @@ def load_problem_data(
         D_ps_time_h=D_ps_time_h,
         D_pp_dist=D_pp_dist,
         D_pp_time_h=D_pp_time_h,
+        api_params=api_params,
     )
 
 
@@ -130,8 +135,16 @@ def validate_input(points_df: pd.DataFrame, vehicles_df: pd.DataFrame, stations_
     required_point_cols = ["点编号", "x坐标", "y坐标"] + GAR_TYPES
     required_vehicle_cols = ["车辆类型", "对应垃圾", "载重", "容积", "单位距离成本", "空驶碳排放", "载货碳排放"]
     required_station_cols = [
-        "中转站编号", "x坐标", "y坐标", "建设成本", "开始时间", "结束时间",
-        "容量1", "容量2", "容量3", "容量4",
+        "中转站编号",
+        "x坐标",
+        "y坐标",
+        "建设成本",
+        "开始时间",
+        "结束时间",
+        "容量1",
+        "容量2",
+        "容量3",
+        "容量4",
     ]
 
     for col in required_point_cols:

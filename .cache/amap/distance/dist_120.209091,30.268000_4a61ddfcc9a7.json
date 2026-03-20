@@ -1,0 +1,38 @@
+[
+  {
+    "distance_m": 1.0,
+    "duration_s": 1.0
+  },
+  {
+    "distance_m": 6671.0,
+    "duration_s": 1505.0
+  },
+  {
+    "distance_m": 7136.0,
+    "duration_s": 1683.0
+  },
+  {
+    "distance_m": 12175.0,
+    "duration_s": 1653.0
+  },
+  {
+    "distance_m": 3373.0,
+    "duration_s": 822.0
+  },
+  {
+    "distance_m": 9166.0,
+    "duration_s": 1702.0
+  },
+  {
+    "distance_m": 5796.0,
+    "duration_s": 1179.0
+  },
+  {
+    "distance_m": 10473.0,
+    "duration_s": 2007.0
+  },
+  {
+    "distance_m": 10255.0,
+    "duration_s": 1880.0
+  }
+]
