@@ -7,7 +7,8 @@ from src.aco_assignment import run_assignment_aco
 from src.data_loader import load_problem_data
 from src.evaluator import build_result_frames
 from src.exporter import export_results
-from src.solution_encoder import ACOParams
+from src.solution_encoder import ACOParams, APIParams
+
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +41,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--unload-time", type=float, default=0.40)
     parser.add_argument("--time-tolerance", type=float, default=0.05)
     parser.add_argument("--seed", type=int, default=42)
+
+    parser.add_argument("--use-amap", action="store_true", help="是否使用高德真实点站矩阵")
+    parser.add_argument("--coord-sys", type=str, default="autonavi", help="输入坐标系: autonavi/gps/baidu/mapbar")
+    parser.add_argument("--convert-coords", action="store_true", help="是否先做坐标转换")
+    parser.add_argument("--cache-dir", type=str, default=".cache/amap", help="高德缓存目录")
+    parser.add_argument("--export-geojson", action="store_true", help="是否导出 GeoJSON（阶段 C 使用）")
     return parser.parse_args()
 
 
@@ -66,6 +73,16 @@ def build_params(args: argparse.Namespace) -> ACOParams:
         seed=args.seed,
     )
 
+def build_api_params(args: argparse.Namespace) -> APIParams:
+    return APIParams(
+        map_provider="amap" if args.use_amap else "euclid",
+        coord_sys=args.coord_sys,
+        convert_coords=args.convert_coords,
+        cache_dir=Path(args.cache_dir),
+        request_timeout=20,
+        retry_times=3,
+        export_geojson=args.export_geojson,
+    )
 
 
 def resolve_path(path_str: str, base_dir: Path) -> Path:
@@ -79,6 +96,7 @@ def resolve_path(path_str: str, base_dir: Path) -> Path:
 def main() -> None:
     args = parse_args()
     params = build_params(args)
+    api_params = build_api_params(args)
 
     input_path = resolve_path(args.input, PROJECT_ROOT)
     output_path = resolve_path(args.output, PROJECT_ROOT)
@@ -90,7 +108,16 @@ def main() -> None:
             f"或者手动指定：python -m src.main --input \"你的Excel完整路径\""
         )
 
-    data = load_problem_data(input_path)
+    print("=" * 60)
+    print(f"输入文件：{input_path}")
+    print(f"输出文件：{output_path}")
+    print(f"矩阵模式：{'amap' if args.use_amap else 'euclid'}")
+    if args.use_amap:
+        print(f"coord_sys={args.coord_sys}")
+        print(f"convert_coords={args.convert_coords}")
+        print(f"cache_dir={Path(args.cache_dir).resolve()}")
+    print("=" * 60)
+    data = load_problem_data(input_path, api_params=api_params)
     best_solution, iteration_df = run_assignment_aco(data, params)
     result_frames = build_result_frames(data, params, best_solution, iteration_df)
     export_results(result_frames, output_path)
@@ -101,6 +128,7 @@ def main() -> None:
     print(f"输入文件：{input_path}")
     print(f"输出文件：{output_path}")
     print("=" * 60)
+
 
 
 if __name__ == "__main__":

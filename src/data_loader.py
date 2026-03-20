@@ -5,10 +5,32 @@ from pathlib import Path
 import pandas as pd
 
 from .distance_utils import build_point_point_distance, build_point_station_distance
-from .solution_encoder import CAPACITY_COLS, GAR_TYPES, ProblemData
+from .solution_encoder import CAPACITY_COLS, GAR_TYPES, ProblemData, APIParams
+from .providers.amap_client import AmapClient
+from .network_matrix import build_point_station_matrices
+
+def _extract_coords(df: pd.DataFrame) -> list[tuple[float, float]]:
+    return list(zip(df["x坐标"].astype(float), df["y坐标"].astype(float)))
 
 
-def load_problem_data(input_path: str | Path) -> ProblemData:
+def _looks_like_lonlat(coords: list[tuple[float, float]]) -> bool:
+    for lon, lat in coords:
+        if not (-180 <= float(lon) <= 180 and -90 <= float(lat) <= 90):
+            return False
+    return True
+
+def _looks_like_china_lonlat(coords: list[tuple[float, float]]) -> bool:
+    for lon, lat in coords:
+        if not (73 <= float(lon) <= 135 and 3 <= float(lat) <= 54):
+            return False
+    return True
+
+def load_problem_data(
+    input_path: str | Path,
+    api_params: APIParams | None = None,
+) -> ProblemData:
+    if api_params is None:
+        api_params = APIParams()
     input_path = Path(input_path)
     xls = pd.ExcelFile(input_path)
 
@@ -37,9 +59,51 @@ def load_problem_data(input_path: str | Path) -> ProblemData:
         gt: points_df[gt].to_numpy(dtype=float)
         for gt in GAR_TYPES
     }
+    D_pp_compat = build_point_point_distance(points_df)
+    # D_ps = build_point_station_distance(points_df, stations_df)
+    # D_pp = build_point_point_distance(points_df)
+    # ===== 矩阵构建：阶段 A 先做 点 -> 站 =====
+    if api_params.map_provider == "amap":
+        point_coords = _extract_coords(points_df)
+        station_coords = _extract_coords(stations_df)
+        all_coords = point_coords + station_coords
 
-    D_ps = build_point_station_distance(points_df, stations_df)
-    D_pp = build_point_point_distance(points_df)
+        if not _looks_like_lonlat(all_coords):
+            raise ValueError(
+                "当前 x坐标/y坐标 不是合法经纬度，不能直接调用高德接口。"
+            )
+
+        if not _looks_like_china_lonlat(all_coords):
+            raise ValueError(
+                "当前 x坐标/y坐标 虽然形式上像经纬度，但不在中国境内范围。"
+                "这通常说明你用的还是欧式版平面样例坐标，而不是真实路网坐标。"
+                "请改用 data/整理后数据_amap_debug.xlsx 或真实 lon/lat 数据。"
+            )
+
+        client = AmapClient(api_params)
+
+        if api_params.convert_coords:
+            point_coords = client.convert_coords(point_coords, api_params.coord_sys)
+            station_coords = client.convert_coords(station_coords, api_params.coord_sys)
+
+        D_ps_dist, D_ps_time_h = build_point_station_matrices(
+            point_coords=point_coords,
+            station_coords=station_coords,
+            client=client,
+        )
+
+        # D_pp_dist = None
+        # D_pp_time_h = None
+        D_pp_dist = D_pp_compat
+        D_pp_time_h = None
+
+    else:
+        D_ps_dist = build_point_station_distance(points_df, stations_df)
+        D_ps_time_h = None
+        # D_pp_dist = None
+        # D_pp_time_h = None
+        D_pp_dist = D_pp_compat
+        D_pp_time_h = None
 
     return ProblemData(
         input_path=input_path,
@@ -55,8 +119,10 @@ def load_problem_data(input_path: str | Path) -> ProblemData:
         build_costs=build_costs,
         capacities=capacities,
         demands=demands,
-        D_ps=D_ps,
-        D_pp=D_pp,
+        D_ps_dist=D_ps_dist,
+        D_ps_time_h=D_ps_time_h,
+        D_pp_dist=D_pp_dist,
+        D_pp_time_h=D_pp_time_h,
     )
 
 
