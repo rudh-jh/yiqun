@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
@@ -17,8 +17,19 @@ CAPACITY_COLS = {
 
 
 @dataclass
+class APIParams:
+    map_provider: str = "amap"
+    amap_key_env: str = "AMAP_WEB_KEY"
+    coord_sys: str = "autonavi"
+    convert_coords: bool = False
+    cache_dir: Path = Path(".cache/amap")
+    request_timeout: int = 20
+    retry_times: int = 3
+    export_geojson: bool = False
+
+
+@dataclass
 class ACOParams:
-    # 外层：点-站分配 ACO
     assign_ants: int = 8
     assign_iters: int = 10
     assign_alpha: float = 1.0
@@ -27,7 +38,6 @@ class ACOParams:
     assign_q: float = 100.0
     lambda_build: float = 2.0
 
-    # 内层：站内路径 ACO
     route_ants: int = 6
     route_iters: int = 15
     route_alpha: float = 1.0
@@ -35,13 +45,11 @@ class ACOParams:
     route_rho: float = 0.20
     route_q: float = 100.0
 
-    # 调度参数
     speed: float = 30.0
     service_time_per_point: float = 0.20
     unload_time: float = 0.40
     time_tolerance: float = 0.05
 
-    # 随机种子
     seed: int = 42
 
 
@@ -60,5 +68,25 @@ class ProblemData:
     build_costs: np.ndarray
     capacities: Dict[str, np.ndarray]
     demands: Dict[str, np.ndarray]
-    D_ps: np.ndarray
-    D_pp: np.ndarray
+
+    D_ps_dist: np.ndarray | None = None
+    D_ps_time_h: np.ndarray | None = None
+
+    D_pp_dist: Dict[Tuple[int, str], np.ndarray] | None = None
+    D_pp_time_h: Dict[Tuple[int, str], np.ndarray] | None = None
+
+    @property
+    def D_ps(self) -> np.ndarray:
+        if self.D_ps_dist is None:
+            raise ValueError("D_ps_dist 尚未构建")
+        return self.D_ps_dist
+
+    @D_ps.setter
+    def D_ps(self, value: np.ndarray):
+        self.D_ps_dist = value
+
+    @property
+    def D_pp(self):
+        if self.D_pp_dist is None:
+            raise ValueError("D_pp_dist 尚未构建")
+        return self.D_pp_dist
