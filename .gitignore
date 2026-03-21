@@ -1,41 +1,62 @@
-# Python cache
+﻿# Python cache
 __pycache__/
 *.py[cod]
-*$py.class
+*.pyo
 
-# Virtual environment
+# Virtual environments
+env/
 venv/
 .venv/
-env/
-envs/
+ENV/
+conda-env/
+.cwaste310/
+python_env/
 
 # IDE
-.idea/
 .vscode/
+.idea/
 
-# OS files
+# Logs / temp
+*.log
+*.tmp
 .DS_Store
 Thumbs.db
-
-# Output files
-output/
-
-# Data
-data/
-
-# Logs
-*.log
 
 # Jupyter
 .ipynb_checkpoints/
 
-# Build
-dist/
-build/
-*.egg-info/
-
-# Test / tool cache
+# Pytest / type cache
 .pytest_cache/
 .mypy_cache/
-.coverage
-htmlcov/
+
+# Local secrets
+.env
+.env.*
+cwaste310/
+
+# Excel temp lock files
+~$*.xlsx
+~$*.xls
+
+# Local envs
+env/
+envs/
+venv/
+.venv/
+ENV/
+cwaste310/
+
+# Generated outputs
+output/
+routes.html
+*.html
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# IDE
+.vscode/
+.idea/
