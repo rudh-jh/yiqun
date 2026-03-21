@@ -49,14 +49,23 @@ def construct_assignment_ant(
                 for gt in GAR_TYPES
             )
 
+            # open_penalty = (
+            #     params.lambda_build * float(data.build_costs[j])
+            #     if sid not in opened_stations
+            #     else 0.0
+            # )
+            #
+            # # 阶段 B 开始，外层分配成本明确使用真实点站距离矩阵
+            # eta = 1.0 / (float(data.D_ps_dist[i, j]) + open_penalty + 1e-6)
+
             open_penalty = (
-                params.lambda_build * float(data.build_costs[j])
+                params.lambda_build * params.build_cost_scale * float(data.build_costs[j])
                 if sid not in opened_stations
                 else 0.0
             )
+            assignment_dist = float(data.D_ps_dist[i, j]) / max(params.assignment_distance_divisor, 1e-9)
+            eta = 1.0 / (assignment_dist + open_penalty + 1e-6)
 
-            # 阶段 B 开始，外层分配成本明确使用真实点站距离矩阵
-            eta = 1.0 / (float(data.D_ps_dist[i, j]) + open_penalty + 1e-6)
             score = (float(tau_assign[i, j]) ** params.assign_alpha) * (eta ** params.assign_beta)
 
             if hard_feasible:

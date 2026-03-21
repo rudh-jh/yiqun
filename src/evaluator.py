@@ -105,8 +105,15 @@ def evaluate_solution(
                 service_time_h = float(route_metrics["service_time_h"])
                 unload_time_h = float(route_metrics["unload_time_h"])
 
-                transport_cost = distance * float(vehicle["单位距离成本"])
-                carbon = distance * float(vehicle["空驶碳排放"]) + load * float(vehicle["载货碳排放"])
+                # transport_cost = distance * float(vehicle["单位距离成本"])
+                # carbon = distance * float(vehicle["空驶碳排放"]) + load * float(vehicle["载货碳排放"])
+                distance_units = distance / max(float(params.distance_unit_divisor), 1e-9)
+                transport_cost = distance_units * float(vehicle["单位距离成本"])
+                carbon = (
+                        distance_units * float(vehicle["空驶碳排放"])
+                        + load * float(vehicle["载货碳排放"])
+                )
+
                 time_ok, available_hours = check_time_window(duration, srow, params)
 
                 if not time_ok:

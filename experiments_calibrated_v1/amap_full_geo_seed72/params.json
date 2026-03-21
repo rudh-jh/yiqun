@@ -1,0 +1,33 @@
+{
+  "method": "amap_full_geo",
+  "seed": 72,
+  "input_path": "E:\\MYS\\Classified_Waste_v4\\data\\整理后数据_amap_debug.xlsx",
+  "api_params": {
+    "map_provider": "amap",
+    "coord_sys": "autonavi",
+    "convert_coords": false,
+    "cache_dir": ".cache\\amap",
+    "request_timeout": 20,
+    "retry_times": 3,
+    "export_geojson": true
+  },
+  "aco_params": {
+    "assign_ants": 2,
+    "assign_iters": 3,
+    "assign_alpha": 1.0,
+    "assign_beta": 4.0,
+    "assign_rho": 0.2,
+    "assign_q": 100.0,
+    "lambda_build": 2.0,
+    "route_ants": 2,
+    "route_iters": 3,
+    "route_alpha": 1.0,
+    "route_beta": 4.0,
+    "route_rho": 0.2,
+    "route_q": 100.0,
+    "speed": 30.0,
+    "service_time_per_point": 0.2,
+    "unload_time": 0.4,
+    "time_tolerance": 0.05
+  }
+}

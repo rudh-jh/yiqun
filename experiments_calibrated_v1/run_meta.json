@@ -1,0 +1,18 @@
+{
+  "methods": [
+    "baseline",
+    "amap_full",
+    "amap_full_geo"
+  ],
+  "seeds": [
+    42,
+    52,
+    62,
+    72,
+    82
+  ],
+  "baseline_input": "E:\\MYS\\Classified_Waste_v4\\data\\整理后数据.xlsx",
+  "amap_input": "E:\\MYS\\Classified_Waste_v4\\data\\整理后数据_amap_debug.xlsx",
+  "output_root": "E:\\MYS\\Classified_Waste_v4\\experiments_calibrated_v1",
+  "total_elapsed_s": 7.898
+}

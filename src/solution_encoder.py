@@ -52,6 +52,12 @@ class ACOParams:
 
     seed: int = 42
 
+    distance_unit_divisor: float = 1.0
+    assignment_distance_divisor: float = 1.0
+    build_cost_scale: float = 1.0
+    capacity_penalty_per_unit: float = 10000.0
+    time_window_penalty_per_h: float = 500.0
+
 
 @dataclass
 class ProblemData:
