@@ -1,0 +1,58 @@
+[
+  {
+    "distance_m": 18381.0,
+    "duration_s": 6028.0
+  },
+  {
+    "distance_m": 16722.0,
+    "duration_s": 6523.0
+  },
+  {
+    "distance_m": 18625.0,
+    "duration_s": 6434.0
+  },
+  {
+    "distance_m": 10763.0,
+    "duration_s": 5633.0
+  },
+  {
+    "distance_m": 1.0,
+    "duration_s": 1.0
+  },
+  {
+    "distance_m": 15398.0,
+    "duration_s": 5961.0
+  },
+  {
+    "distance_m": 17392.0,
+    "duration_s": 6909.0
+  },
+  {
+    "distance_m": 9720.0,
+    "duration_s": 4372.0
+  },
+  {
+    "distance_m": 9223.0,
+    "duration_s": 5149.0
+  },
+  {
+    "distance_m": 14565.0,
+    "duration_s": 6318.0
+  },
+  {
+    "distance_m": 7907.0,
+    "duration_s": 4228.0
+  },
+  {
+    "distance_m": 11362.0,
+    "duration_s": 5553.0
+  },
+  {
+    "distance_m": 16669.0,
+    "duration_s": 6125.0
+  },
+  {
+    "distance_m": 17819.0,
+    "duration_s": 5636.0
+  }
+]

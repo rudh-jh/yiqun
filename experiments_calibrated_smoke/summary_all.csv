@@ -1,0 +1,2 @@
+﻿method,seed,input_file,objective,active_stations,active_station_ids,build_cost,total_distance_m,total_duration_h,transport_cost,carbon_emission,route_count,time_window_violations,penalty,best_iter,runtime_s,cache_files,cache_hits,run_dir,excel_file,tasks_rows
+amap_full,42,整理后数据_amap_debug.xlsx,3764.648,2,"31,32",110.0,899825.0,83.807222,2508.251,758.758,13,2,387.639,3,70.372,3811,,E:\MYS\Classified_Waste_v4\experiments_calibrated_smoke\amap_full_seed42,E:\MYS\Classified_Waste_v4\experiments_calibrated_smoke\amap_full_seed42\result.xlsx,13

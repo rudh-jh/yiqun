@@ -50,13 +50,14 @@ class ACOParams:
     unload_time: float = 0.40
     time_tolerance: float = 0.05
 
-    seed: int = 42
-
+    # 量纲/惩罚校准参数
     distance_unit_divisor: float = 1.0
     assignment_distance_divisor: float = 1.0
     build_cost_scale: float = 1.0
     capacity_penalty_per_unit: float = 10000.0
     time_window_penalty_per_h: float = 500.0
+
+    seed: int = 42
 
 
 @dataclass
@@ -66,21 +67,21 @@ class ProblemData:
     vehicles_df: pd.DataFrame
     stations_df: pd.DataFrame
     long_df: pd.DataFrame | None
+
     point_ids: List[int]
     station_ids: List[int]
     point_index: Dict[int, int]
     station_index: Dict[int, int]
     vehicle_map: Dict[str, Dict[str, Any]]
+
     build_costs: np.ndarray
     capacities: Dict[str, np.ndarray]
     demands: Dict[str, np.ndarray]
 
     D_ps_dist: np.ndarray | None = None
     D_ps_time_h: np.ndarray | None = None
-
     D_pp_dist: Dict[Tuple[int, str], np.ndarray] | None = None
     D_pp_time_h: Dict[Tuple[int, str], np.ndarray] | None = None
-
     api_params: APIParams | None = None
 
     @property

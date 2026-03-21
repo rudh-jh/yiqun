@@ -25,13 +25,11 @@ if __package__ in (None, ""):
     from src.solution_encoder import ACOParams, APIParams
 else:
     PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
     from .aco_assignment import run_assignment_aco
     from .data_loader import load_problem_data
     from .evaluator import build_result_frames
     from .exporter import export_results_to_excel, export_tasks_geojson
     from .solution_encoder import ACOParams, APIParams
-
 
 DEFAULT_BASELINE_INPUT = PROJECT_ROOT / "data" / "整理后数据.xlsx"
 DEFAULT_AMAP_INPUT = PROJECT_ROOT / "data" / "整理后数据_amap_debug.xlsx"
@@ -40,7 +38,6 @@ DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "experiments"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="批量实验脚本：baseline / amap_full / amap_full_geo")
-
     parser.add_argument(
         "--methods",
         type=str,
@@ -53,15 +50,12 @@ def parse_args() -> argparse.Namespace:
         default="42,52,62,72,82",
         help="随机种子列表，逗号分隔，例如 42,52,62,72,82",
     )
-
     parser.add_argument("--baseline-input", type=str, default=str(DEFAULT_BASELINE_INPUT))
     parser.add_argument("--amap-input", type=str, default=str(DEFAULT_AMAP_INPUT))
     parser.add_argument("--output-dir", type=str, default=str(DEFAULT_OUTPUT_DIR))
-
     parser.add_argument("--coord-sys", type=str, default="autonavi")
     parser.add_argument("--convert-coords", action="store_true")
     parser.add_argument("--cache-dir", type=str, default=".cache/amap")
-
     parser.add_argument("--assign-ants", type=int, default=8)
     parser.add_argument("--assign-iters", type=int, default=60)
     parser.add_argument("--assign-alpha", type=float, default=1.0)
@@ -69,19 +63,23 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--assign-rho", type=float, default=0.20)
     parser.add_argument("--assign-q", type=float, default=100.0)
     parser.add_argument("--lambda-build", type=float, default=2.0)
-
     parser.add_argument("--route-ants", type=int, default=6)
     parser.add_argument("--route-iters", type=int, default=15)
     parser.add_argument("--route-alpha", type=float, default=1.0)
     parser.add_argument("--route-beta", type=float, default=4.0)
     parser.add_argument("--route-rho", type=float, default=0.20)
     parser.add_argument("--route-q", type=float, default=100.0)
-
     parser.add_argument("--speed", type=float, default=30.0)
     parser.add_argument("--service-time-per-point", type=float, default=0.20)
     parser.add_argument("--unload-time", type=float, default=0.40)
     parser.add_argument("--time-tolerance", type=float, default=0.05)
 
+    # 量纲/惩罚校准参数
+    parser.add_argument("--distance-unit-divisor", type=float, default=None, help="成本/碳排放用距离除数；amap 默认 1000，baseline 默认 1")
+    parser.add_argument("--assignment-distance-divisor", type=float, default=None, help="点站分配启发式距离除数；amap 默认 1000，baseline 默认 1")
+    parser.add_argument("--build-cost-scale", type=float, default=1.0, help="建设成本缩放系数")
+    parser.add_argument("--capacity-penalty-per-unit", type=float, default=10000.0, help="容量超限单位惩罚")
+    parser.add_argument("--time-window-penalty-per-h", type=float, default=500.0, help="时间窗超时单位惩罚")
     return parser.parse_args()
 
 
@@ -106,7 +104,22 @@ def parse_seeds(seeds_str: str) -> List[int]:
     return seeds
 
 
-def build_aco_params(args: argparse.Namespace, seed: int) -> ACOParams:
+def _is_amap_method(method: str) -> bool:
+    return method in {"amap_full", "amap_full_geo"}
+
+
+def build_aco_params(args: argparse.Namespace, seed: int, method: str) -> ACOParams:
+    is_amap = _is_amap_method(method)
+    distance_unit_divisor = (
+        args.distance_unit_divisor
+        if args.distance_unit_divisor is not None
+        else (1000.0 if is_amap else 1.0)
+    )
+    assignment_distance_divisor = (
+        args.assignment_distance_divisor
+        if args.assignment_distance_divisor is not None
+        else (1000.0 if is_amap else 1.0)
+    )
     return ACOParams(
         assign_ants=args.assign_ants,
         assign_iters=args.assign_iters,
@@ -125,14 +138,16 @@ def build_aco_params(args: argparse.Namespace, seed: int) -> ACOParams:
         service_time_per_point=args.service_time_per_point,
         unload_time=args.unload_time,
         time_tolerance=args.time_tolerance,
+        distance_unit_divisor=distance_unit_divisor,
+        assignment_distance_divisor=assignment_distance_divisor,
+        build_cost_scale=args.build_cost_scale,
+        capacity_penalty_per_unit=args.capacity_penalty_per_unit,
+        time_window_penalty_per_h=args.time_window_penalty_per_h,
         seed=seed,
     )
 
 
-def build_api_params(
-    method: str,
-    args: argparse.Namespace,
-) -> APIParams:
+def build_api_params(method: str, args: argparse.Namespace) -> APIParams:
     if method == "baseline":
         return APIParams(
             map_provider="euclid",
@@ -143,7 +158,6 @@ def build_api_params(
             retry_times=3,
             export_geojson=False,
         )
-
     if method == "amap_full":
         return APIParams(
             map_provider="amap",
@@ -154,7 +168,6 @@ def build_api_params(
             retry_times=3,
             export_geojson=False,
         )
-
     if method == "amap_full_geo":
         return APIParams(
             map_provider="amap",
@@ -165,10 +178,7 @@ def build_api_params(
             retry_times=3,
             export_geojson=True,
         )
-
-    raise ValueError(
-        f"不支持的方法: {method}。当前仅支持 baseline / amap_full / amap_full_geo。"
-    )
+    raise ValueError(f"不支持的方法: {method}。当前仅支持 baseline / amap_full / amap_full_geo。")
 
 
 def choose_input_path(method: str, baseline_input: Path, amap_input: Path) -> Path:
@@ -192,8 +202,6 @@ def save_run_artifacts(
     api_params: APIParams,
 ) -> None:
     export_results_to_excel(result_frames, excel_path)
-
-    # 常用 CSV
     mapping = {
         "ACO_任务明细": "tasks.csv",
         "ACO_总指标": "metrics.csv",
@@ -203,13 +211,11 @@ def save_run_artifacts(
         "ACO_分配迭代记录": "assign_history.csv",
         "ACO_路径迭代记录": "route_history.csv",
     }
-
     for sheet_name, filename in mapping.items():
         df = result_frames.get(sheet_name)
         if df is not None:
             df.to_csv(run_dir / filename, index=False, encoding="utf-8-sig")
 
-    # GeoJSON（仅 amap_full_geo）
     if api_params.export_geojson:
         tasks_df = result_frames.get("ACO_任务明细")
         geojson_path = run_dir / "routes.geojson"
@@ -229,7 +235,7 @@ def run_single_experiment(
 
     input_path = choose_input_path(method, baseline_input, amap_input)
     api_params = build_api_params(method, args)
-    params = build_aco_params(args, seed)
+    params = build_aco_params(args, seed, method)
 
     meta = {
         "method": method,
@@ -262,15 +268,16 @@ def run_single_experiment(
             "service_time_per_point": params.service_time_per_point,
             "unload_time": params.unload_time,
             "time_tolerance": params.time_tolerance,
+            "distance_unit_divisor": params.distance_unit_divisor,
+            "assignment_distance_divisor": params.assignment_distance_divisor,
+            "build_cost_scale": params.build_cost_scale,
+            "capacity_penalty_per_unit": params.capacity_penalty_per_unit,
+            "time_window_penalty_per_h": params.time_window_penalty_per_h,
         },
     }
-    (run_dir / "params.json").write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    (run_dir / "params.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
     start = time.perf_counter()
-
     data = load_problem_data(input_path, api_params=api_params)
     best_solution, iteration_df = run_assignment_aco(data, params)
     result_frames = build_result_frames(data, params, best_solution, iteration_df)
@@ -283,13 +290,11 @@ def run_single_experiment(
         data=data,
         api_params=api_params,
     )
-
     runtime_s = time.perf_counter() - start
 
     metrics_df = result_frames["ACO_总指标"]
     tasks_df = result_frames.get("ACO_任务明细")
 
-    # cache 统计（简单版）
     cache_hits = None
     cache_files = None
     if api_params.map_provider == "amap":
@@ -319,20 +324,17 @@ def run_single_experiment(
         "excel_file": str(excel_path),
         "tasks_rows": len(tasks_df) if tasks_df is not None else 0,
     }
-
     return row
 
 
 def build_summary_excel(summary_df: pd.DataFrame, output_path: Path) -> None:
     stats_rows = []
-
     if not summary_df.empty:
         for method, grp in summary_df.groupby("method"):
             objective = pd.to_numeric(grp["objective"], errors="coerce")
             runtime = pd.to_numeric(grp["runtime_s"], errors="coerce")
             dist = pd.to_numeric(grp["total_distance_m"], errors="coerce")
             dur = pd.to_numeric(grp["total_duration_h"], errors="coerce")
-
             stats_rows.append(
                 {
                     "method": method,
@@ -344,7 +346,6 @@ def build_summary_excel(summary_df: pd.DataFrame, output_path: Path) -> None:
                     "duration_mean_h": float(dur.mean()),
                 }
             )
-
     stats_df = pd.DataFrame(stats_rows)
 
     with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
@@ -354,10 +355,8 @@ def build_summary_excel(summary_df: pd.DataFrame, output_path: Path) -> None:
 
 def main() -> None:
     args = parse_args()
-
     methods = parse_methods(args.methods)
     seeds = parse_seeds(args.seeds)
-
     baseline_input = resolve_path(args.baseline_input, PROJECT_ROOT)
     amap_input = resolve_path(args.amap_input, PROJECT_ROOT)
     output_root = resolve_path(args.output_dir, PROJECT_ROOT)
@@ -371,10 +370,18 @@ def main() -> None:
     print("=" * 60)
     print("开始批量实验")
     print(f"methods = {methods}")
-    print(f"seeds   = {seeds}")
+    print(f"seeds = {seeds}")
     print(f"baseline_input = {baseline_input}")
-    print(f"amap_input     = {amap_input}")
-    print(f"output_root    = {output_root}")
+    print(f"amap_input = {amap_input}")
+    print(f"output_root = {output_root}")
+    print(
+        "calibration = "
+        f"distance_unit_divisor={args.distance_unit_divisor}, "
+        f"assignment_distance_divisor={args.assignment_distance_divisor}, "
+        f"build_cost_scale={args.build_cost_scale}, "
+        f"capacity_penalty_per_unit={args.capacity_penalty_per_unit}, "
+        f"time_window_penalty_per_h={args.time_window_penalty_per_h}"
+    )
     print("=" * 60)
 
     summary_rows: List[Dict[str, Any]] = []
@@ -415,17 +422,19 @@ def main() -> None:
         "amap_input": str(amap_input),
         "output_root": str(output_root),
         "total_elapsed_s": round(total_elapsed, 3),
+        "distance_unit_divisor": args.distance_unit_divisor,
+        "assignment_distance_divisor": args.assignment_distance_divisor,
+        "build_cost_scale": args.build_cost_scale,
+        "capacity_penalty_per_unit": args.capacity_penalty_per_unit,
+        "time_window_penalty_per_h": args.time_window_penalty_per_h,
     }
-    (output_root / "run_meta.json").write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    (output_root / "run_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("=" * 60)
     print("批量实验完成")
-    print(f"summary_csv  = {summary_csv}")
+    print(f"summary_csv = {summary_csv}")
     print(f"summary_xlsx = {summary_xlsx}")
-    print(f"总耗时       = {round(total_elapsed, 3)} 秒")
+    print(f"总耗时 = {round(total_elapsed, 3)} 秒")
     print("=" * 60)
 
 

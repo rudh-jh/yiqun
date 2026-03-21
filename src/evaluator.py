@@ -23,14 +23,12 @@ def evaluate_solution(
     used_stations = sorted(set(assignment.values()))
     build_cost = float(
         data.stations_df.loc[
-            data.stations_df["中转站编号"].isin(used_stations), "建设成本"
+            data.stations_df["中转站编号"].isin(used_stations),
+            "建设成本",
         ].sum()
-    )
+    ) * float(params.build_cost_scale)
 
-    station_loads = {
-        sid: {gt: 0.0 for gt in GAR_TYPES}
-        for sid in data.station_ids
-    }
+    station_loads = {sid: {gt: 0.0 for gt in GAR_TYPES} for sid in data.station_ids}
     for pid, sid in assignment.items():
         prow = data.points_df.loc[data.points_df["点编号"] == pid].iloc[0]
         for gt in GAR_TYPES:
@@ -41,7 +39,7 @@ def evaluate_solution(
         srow = data.stations_df.loc[data.stations_df["中转站编号"] == sid].iloc[0]
         for gt in GAR_TYPES:
             over = max(station_loads[sid][gt] - float(srow[CAPACITY_COLS[gt]]), 0.0)
-            penalty += over * 10000.0
+            penalty += over * float(params.capacity_penalty_per_unit)
 
     task_rows = []
     routing_history_rows = []
@@ -55,7 +53,6 @@ def evaluate_solution(
 
     for sid in used_stations:
         srow = data.stations_df.loc[data.stations_df["中转站编号"] == sid].iloc[0]
-
         for gt in GAR_TYPES:
             sub_points = []
             for pid, assigned_sid in assignment.items():
@@ -64,7 +61,6 @@ def evaluate_solution(
                 demand = float(data.points_df.loc[data.points_df["点编号"] == pid, gt].iloc[0])
                 if demand > 0:
                     sub_points.append(pid)
-
             if not sub_points:
                 continue
 
@@ -76,7 +72,6 @@ def evaluate_solution(
                 rng_seed=local_seed,
             )
             local_seed += 1
-
             routes = decode_routes_by_capacity(data, gt, best_order)
             vehicle = data.vehicle_map[gt]
 
@@ -98,27 +93,23 @@ def evaluate_solution(
                     route=route,
                     route_ctx=route_ctx,
                 )
-
                 distance = float(route_metrics["real_distance_m"])
                 duration = float(route_metrics["real_duration_h"])
                 drive_time_h = float(route_metrics["drive_time_h"])
                 service_time_h = float(route_metrics["service_time_h"])
                 unload_time_h = float(route_metrics["unload_time_h"])
 
-                # transport_cost = distance * float(vehicle["单位距离成本"])
-                # carbon = distance * float(vehicle["空驶碳排放"]) + load * float(vehicle["载货碳排放"])
                 distance_units = distance / max(float(params.distance_unit_divisor), 1e-9)
                 transport_cost = distance_units * float(vehicle["单位距离成本"])
                 carbon = (
-                        distance_units * float(vehicle["空驶碳排放"])
-                        + load * float(vehicle["载货碳排放"])
+                    distance_units * float(vehicle["空驶碳排放"])
+                    + load * float(vehicle["载货碳排放"])
                 )
 
                 time_ok, available_hours = check_time_window(duration, srow, params)
-
                 if not time_ok:
                     time_violation_count += 1
-                    penalty += max(duration - available_hours, 0.0) * 500.0
+                    penalty += max(duration - available_hours, 0.0) * float(params.time_window_penalty_per_h)
 
                 total_distance += distance
                 total_duration_h += duration
@@ -128,7 +119,6 @@ def evaluate_solution(
 
                 task_rows.append(
                     {
-                        # 兼容旧字段
                         "中转站编号": sid,
                         "垃圾类型": gt,
                         "车辆类型": vehicle["车辆类型"],
@@ -147,7 +137,6 @@ def evaluate_solution(
                         "开始时间": float(srow["开始时间"]),
                         "结束时间": float(srow["结束时间"]),
                         "时间窗是否满足": "是" if time_ok else "否",
-                        # 阶段 B/C 新增字段
                         "station_id": sid,
                         "route_point_ids": ",".join(str(p) for p in route),
                         "real_distance_m": round(distance, 3),
@@ -160,7 +149,6 @@ def evaluate_solution(
                 )
 
     objective = build_cost + total_transport_cost + total_carbon + penalty
-
     return {
         "assignment": assignment,
         "used_stations": used_stations,
@@ -248,18 +236,17 @@ def build_result_frames(
         tasks_df = tasks_df.sort_values(["中转站编号", "垃圾类型", "趟次"]).reset_index(drop=True)
 
     task_summary_df = summarize_task_groups(tasks_df, data)
-
     total_metrics_df = pd.DataFrame(
         [
             {"指标": "输入文件", "数值": str(data.input_path.name), "备注": str(data.input_path.name)},
             {"指标": "随机种子", "数值": params.seed, "备注": "保证结果可复现"},
             {"指标": "启用中转站数量", "数值": len(used_stations), "备注": ",".join(str(x) for x in sorted(used_stations))},
             {"指标": "启用中转站集合", "数值": ",".join(str(x) for x in sorted(used_stations)), "备注": "隐式选址结果"},
-            {"指标": "总建设成本", "数值": round(float(best_solution["build_cost"]), 3), "备注": "启用站建设成本求和"},
-            {"指标": "总运输距离", "数值": round(float(best_solution["total_distance"]), 3), "备注": "全部任务路线距离之和"},
-            {"指标": "总运输时间", "数值": round(float(best_solution["total_duration_h"]), 6), "备注": "全部任务真实时长之和"},
-            {"指标": "总运输成本", "数值": round(float(best_solution["transport_cost"]), 3), "备注": "距离 × 单位距离成本"},
-            {"指标": "总碳排放", "数值": round(float(best_solution["carbon"]), 3), "备注": "空驶碳排放 × 距离 + 载货碳排放 × 垃圾量"},
+            {"指标": "总建设成本", "数值": round(float(best_solution["build_cost"]), 3), "备注": "启用站建设成本求和（已乘 build_cost_scale）"},
+            {"指标": "总运输距离", "数值": round(float(best_solution["total_distance"]), 3), "备注": "全部任务路线距离之和（米）"},
+            {"指标": "总运输时间", "数值": round(float(best_solution["total_duration_h"]), 6), "备注": "全部任务真实时长之和（小时）"},
+            {"指标": "总运输成本", "数值": round(float(best_solution["transport_cost"]), 3), "备注": "(距离 / distance_unit_divisor) × 单位距离成本"},
+            {"指标": "总碳排放", "数值": round(float(best_solution["carbon"]), 3), "备注": "(距离 / distance_unit_divisor) × 空驶碳排放 + 载货碳排放 × 垃圾量"},
             {"指标": "总任务数", "数值": int(best_solution["route_count"]), "备注": "多趟运输任务总数"},
             {"指标": "时间窗违规任务数", "数值": int(best_solution["time_violation_count"]), "备注": "单趟任务时长超过站点可用时长"},
             {"指标": "惩罚项", "数值": round(float(best_solution["penalty"]), 3), "备注": "容量超限/时间窗违规惩罚"},
@@ -267,7 +254,6 @@ def build_result_frames(
             {"指标": "最优解出现迭代", "数值": int(best_solution["iter"]), "备注": f"第 {best_solution['ant']} 只蚂蚁"},
         ]
     )
-
     params_df = pd.DataFrame(
         [
             ("assign_ants", params.assign_ants, "外层分配 ACO 蚂蚁数"),
@@ -287,10 +273,14 @@ def build_result_frames(
             ("service_time_per_point", params.service_time_per_point, "单点服务时间"),
             ("unload_time", params.unload_time, "单趟卸载时间"),
             ("time_tolerance", params.time_tolerance, "时间窗容差"),
+            ("distance_unit_divisor", params.distance_unit_divisor, "成本/碳排放用距离除数，amap 建议 1000"),
+            ("assignment_distance_divisor", params.assignment_distance_divisor, "点站分配启发式距离除数，amap 建议 1000"),
+            ("build_cost_scale", params.build_cost_scale, "建设成本缩放系数"),
+            ("capacity_penalty_per_unit", params.capacity_penalty_per_unit, "容量超限单位惩罚"),
+            ("time_window_penalty_per_h", params.time_window_penalty_per_h, "时间窗超时单位惩罚"),
         ],
         columns=["参数名", "参数值", "说明"],
     )
-
     route_history_df = pd.DataFrame(best_solution["routing_history"])
     if not route_history_df.empty:
         route_history_df = route_history_df.sort_values(["中转站编号", "垃圾类型", "路径ACO迭代"]).reset_index(drop=True)
